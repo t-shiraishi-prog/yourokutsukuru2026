@@ -1,0 +1,450 @@
+import React, { useState, useEffect } from 'react';
+import { 
+  BookOpen, 
+  Copy, 
+  Check, 
+  Sparkles, 
+  Settings2, 
+  UserCircle, 
+  FileText, 
+  Loader2, 
+  MessageSquareQuote, 
+  ChevronRight, 
+  Hash, 
+  Info, 
+  RotateCcw, 
+  X 
+} from 'lucide-react';
+
+const apiKey = "";
+
+// 「つくる君」キャラクターアイコンコンポーネント
+const TsukuruKunIcon = ({ size = 48 }) => (
+  <svg width={size} height={size} viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg" className="drop-shadow-sm">
+    <rect x="20" y="25" width="60" height="55" rx="12" fill="#4F46E5" />
+    <rect x="25" y="30" width="50" height="35" rx="8" fill="#EEF2FF" />
+    <circle cx="40" cy="48" r="4" fill="#4F46E5" className="animate-pulse" />
+    <circle cx="60" cy="48" r="4" fill="#4F46E5" className="animate-pulse" />
+    <path d="M45 58C45 58 47.5 61 50 61C52.5 61 55 58 55 58" stroke="#4F46E5" strokeWidth="2" strokeLinecap="round" />
+    <rect x="47" y="15" width="6" height="10" fill="#4F46E5" />
+    <circle cx="50" cy="15" r="5" fill="#F43F5E" />
+    <g transform="translate(65, 60) rotate(15)">
+      <path d="M0 0L4 12L-4 12Z" fill="#FBBF24" />
+      <rect x="-4" y="12" width="8" height="15" rx="1" fill="#FBBF24" />
+    </g>
+    <path d="M85 25L87 31M87 31L93 33M93 33L87 35M87 35L85 41M85 41L83 35M83 35L77 33M77 33L83 31M83 31L85 25Z" fill="#FBBF24" className="animate-bounce" />
+  </svg>
+);
+
+const App = () => {
+  const [mainItem, setMainItem] = useState('情緒・人間性（個人の資質）');
+  const [subItem, setSubItem] = useState('');
+  const [grade, setGrade] = useState('第1学年');
+  const [length, setLength] = useState('普通(約60字,一文)');
+  const [memo, setMemo] = useState('');
+  const [results, setResults] = useState([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [copiedId, setCopiedId] = useState(null);
+  const [error, setError] = useState(null);
+  const [showResetConfirm, setShowResetConfirm] = useState(false);
+
+  const categoryMap = {
+    '情緒・人間性（個人の資質）': ['明朗・快活', '温厚・穏和', '寛容・素直'],
+    '社会性・対人関係（他者との関わり）': ['協調性・共感', '指導力・信頼', '奉仕・公共心'],
+    '意志・実行力（目標へのアプローチ）': ['責任感・誠実', '積極性・意志', '粘り強さ・忍耐'],
+    '規範意識・自律（自己管理）': ['生活態度', '健康・安全', '公正・中立'],
+    '学習意欲・知性（学びへの態度）': ['学習意欲・向上心', '探究心・発想力', '吸収力・言語力'],
+    '実習・インターンシップ': ['専門的スキルの習得', '職業観・勤労観', '現場でのコミュニケーション', '課題解決力'],
+    '学校行事': ['行事運営・企画', '役割の完遂', '協力・連帯感'],
+    'ホームルーム係': ['責任ある遂行', '周囲への貢献', '自発的な提案'],
+    '生徒会': ['行事運営', '広報活動', 'ボランティア'],
+    '部活動': ['リーダーシップ', '技術向上', 'チームワーク', '継続性'],
+    '進路': ['進路探究', '適性把握', '面接・小論文対策']
+  };
+
+  const placeholderMap = {
+    '明朗・快活': '常に明るい笑顔でクラスを活気づけ、誰に対しても分け隔てなく接する...',
+    '温厚・穏和': '感情の起伏が穏やかで、トラブルの際も冷静に周囲を落ち着かせる...',
+    '寛容・素直': '他者の失敗を責めず、助言を素直に受け入れて自己成長に繋げている...',
+    '協調性・共感': '困っている友人にいち早く気づき、さりげなく声をかけて寄り添う...',
+    '指導力・信頼': '議論を円滑に進める調整能力があり、周囲から厚い信頼を得ている...',
+    '奉仕・公共心': 'ボランティア活動に自ら参加し、公共の利益のために率先して動く...',
+    '責任感・誠実': '一度引き受けた役割は、見えないところでも最後まで誠実に全うする...',
+    '積極性・意志': '自らの考えをはっきりと持ち、困難な課題にも臆せず挑戦する...',
+    '粘り強さ・忍耐': '結果が出ない時期も腐らず、地道な努力を継続して成果に結びつけた...',
+    '生活態度': '時を守り、場を清め、礼を正すという基本的生活習慣が確立している...',
+    '健康・安全': '自身の体調管理に留意し、実習中も周囲の安全に細心の注意を払う...',
+    '公正・中立': '自身の感情に流されず、客観的な視点で物事を公平に判断できる...',
+    '学習意欲・向上心': '検定試験合格に向けて、放課後の補習に毎日欠かさず参加している...',
+    '探究心・発想力': '専門科目の課題研究において、独自の視点から新しい解決策を提案した...',
+    '吸収力・言語力': '専門用語を正しく理解し、レポート等で論理的に説明する力が高い...',
+    '専門的スキルの習得': '看護実習でバイタル測定を正確に行い、手順の習得に励んだ...',
+    '職業観・勤労観': 'インターンシップを通じて働くことの厳しさと喜びを学び、将来への自覚が高まった...',
+    '現場でのコミュニケーション': '保育実習にて、子供たちの目線に合わせて優しく丁寧に語りかけていた...',
+    '課題解決力': '商業実習の販売実習で、売上向上のための陳列の工夫を自ら考え実行した...',
+    '行事運営・企画': '文化祭の実行委員として、スケジュール管理を徹底し円滑な運営を支えた...',
+    '役割の完遂': '体育祭の用具係として、目立たない場所でもテキパキと準備に奔走した...',
+    '協力・連帯感': '合唱コンクールで練習が停滞した際、周囲を鼓舞し団結力を高めた...',
+    '責任ある遂行': '週番として毎朝欠かさず登校指導を行い、規律ある学級運営に貢献した...',
+    '周囲への貢献': '美化委員として、誰も見ていない場所の清掃も丁寧に行う姿勢がある...',
+    '自発的な提案': '保健委員として、インフルエンザ予防の啓発ポスターを自発的に作成した...',
+    '行事運営': '生徒会副会長として、全校集会の司会進行を堂々と務め上げた...',
+    '広報活動': '生徒会誌の編集において、生徒の声を拾い上げる新しいコーナーを作った...',
+    'ボランティア': '募金活動のリーダーとして、校内での呼びかけを積極的に行った...',
+    'リーダーシップ': '部長として個性の強い部員たちをまとめ上げ、目標へ導く統率力を発揮した...',
+    '技術向上': '練習メニューを自分で考え直し、弱点克服のために動画等で研究を重ねた...',
+    'チームワーク': 'レギュラーでなくても、裏方としてチームを支え勝利のために献身した...',
+    '継続性': '3年間一度も休まず練習に参加し、困難に直面しても最後までやり抜いた...',
+    '進路探究': 'オープンキャンパスに積極的に足を運び、複数の学校を比較検討した...',
+    '適性把握': '自己分析を深め、自身の適性が看護の道にあると確信し学習に励んだ...',
+    '面接・小論文対策': '放課後の面接練習を繰り返し、自身の志望動機を言葉にする力を磨いた...'
+  };
+
+  const mainItems = Object.keys(categoryMap);
+  const grades = ['第1学年', '第2学年', '第3学年'];
+  const lengths = [
+    '短め(約40字,一文)',
+    '普通(約60字,一文)',
+    '長め(約110字,二文)'
+  ];
+
+  useEffect(() => {
+    setSubItem(categoryMap[mainItem][0]);
+  }, [mainItem]);
+
+  const handleReset = () => {
+    setMainItem('情緒・人間性（個人の資質）');
+    setGrade('第1学年');
+    setLength('普通(約60字,一文)');
+    setMemo('');
+    setResults([]);
+    setError(null);
+    setShowResetConfirm(false);
+  };
+
+  const generateFindings = async () => {
+    if (isLoading) return;
+    setIsLoading(true);
+    setError(null);
+    setResults([]);
+
+    // 文字数制限をさらに厳密化し、最小値を保証する指示を追加
+    const lengthRules = {
+      '短め(約40字,一文)': "一文で構成。35文字以上50文字以下で作成すること。短すぎないように注意せよ。",
+      '普通(約60字,一文)': "一文で構成。45文字以上75文字以下で作成すること。40文字を下回ることは厳禁。",
+      '長め(約110字,二文)': "二文で構成。90文字以上130文字以下で作成すること。"
+    };
+
+    const systemPrompt = `
+      あなたは高等学校のベテラン教員です。指導要録の「総合所見」を作成してください。
+      【重要ルール】
+      1. ポジティブ変換: 入力メモがネガティブでも必ず長所や成長の兆しとして捉え直すこと。
+      2. 文体: 常体（だ・である調）。
+      3. 文字数厳守: ${lengthRules[length]}
+      4. 構成: 3つの異なる視点からのバリエーションを出すこと。
+    `;
+
+    const userQuery = `学年: 高${grade}\n大項目: ${mainItem}\n中項目: ${subItem}\nメモ: ${memo || "特になし"}`;
+
+    const fetchWithRetry = async (retryCount = 0) => {
+      try {
+        const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: userQuery }] }],
+            systemInstruction: { parts: [{ text: systemPrompt }] },
+            generationConfig: { 
+              responseMimeType: "application/json",
+              responseSchema: {
+                type: "OBJECT",
+                properties: {
+                  findings: { 
+                    type: "ARRAY", 
+                    items: { type: "STRING" }
+                  }
+                },
+                required: ["findings"]
+              }
+            }
+          })
+        });
+
+        if (!response.ok) {
+          const errorText = await response.text();
+          if (response.status === 401) {
+            console.warn("API認証エラー(401)のため、サンプルデータを表示します。");
+            setResults([
+              `【サンプル1】${subItem}において、日々の活動に真摯に取り組み、周囲と協力しながら課題を解決する姿勢が見られました。`,
+              `【サンプル2】${subItem}の場面で、自ら進んで役割を引き受け、責任感を持って最後までやり遂げる姿が印象的でした。`,
+              `【サンプル3】${subItem}を通じて、新しいことにも臆せず挑戦し、着実に自身のスキルとして吸収していく成長が伺えました。`
+            ]);
+            setError("API認証エラー（401）が発生したため、サンプル所見を表示しています。ブラウザをリロード（再読み込み）すると解消する場合があります。");
+            return;
+          }
+          throw new Error(`API Error: ${response.status} ${errorText}`);
+        }
+        const data = await response.json();
+        const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (text) setResults(JSON.parse(text).findings);
+      } catch (err) {
+        console.error("生成エラー:", err);
+        if (retryCount < 5) {
+          await new Promise(r => setTimeout(r, Math.pow(2, retryCount) * 1000));
+          return fetchWithRetry(retryCount + 1);
+        }
+        setError("生成に失敗しました。再度ボタンを押してください。");
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    fetchWithRetry();
+  };
+
+  const copyToClipboard = (text, index) => {
+    const el = document.createElement('textarea');
+    el.value = text;
+    document.body.appendChild(el);
+    el.select();
+    document.execCommand('copy');
+    document.body.removeChild(el);
+    setCopiedId(index);
+    setTimeout(() => setCopiedId(null), 1500);
+  };
+
+  const getCharCountColor = (count) => {
+    if (length.includes('短め')) {
+      if (count < 30) return 'text-amber-600 bg-amber-50';
+      if (count > 50) return 'text-red-600 bg-red-50';
+      return 'text-indigo-600 bg-indigo-50';
+    }
+    if (length.includes('普通')) {
+      if (count < 40) return 'text-amber-600 bg-amber-50'; // 40字未満は警告色
+      if (count > 75) return 'text-red-600 bg-red-50';
+      return 'text-indigo-600 bg-indigo-50';
+    }
+    if (length.includes('長め')) {
+      if (count < 90) return 'text-amber-600 bg-amber-50';
+      if (count > 130) return 'text-red-600 bg-red-50';
+      return 'text-indigo-600 bg-indigo-50';
+    }
+    return 'text-slate-500 bg-slate-50';
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-50 text-slate-800 p-2 md:p-4 font-sans text-[14px]">
+      <div className="max-w-4xl mx-auto">
+        
+        {/* Header */}
+        <div className="flex items-center justify-between mb-6 px-1">
+          <div className="flex items-center gap-3">
+            <div className="flex-shrink-0 transition-transform hover:scale-110 duration-300">
+              <TsukuruKunIcon size={52} />
+            </div>
+            <div className="flex flex-col">
+              <div className="flex items-center gap-2">
+                <h1 className="text-xl md:text-2xl font-black text-slate-900 leading-tight tracking-tight">
+                  高等学校指導要録 <span className="text-indigo-600">総合所見つくる君</span>
+                </h1>
+                <span className="hidden sm:inline-block bg-slate-200 text-slate-600 text-[11px] font-bold px-2.5 py-0.5 rounded-full border border-slate-300">
+                  Ver.2026-01
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center">
+            {!showResetConfirm ? (
+              <button
+                onClick={() => setShowResetConfirm(true)}
+                className="flex items-center gap-1.5 px-3 py-2 bg-slate-200 hover:bg-red-100 text-slate-600 hover:text-red-600 rounded-lg transition-all text-xs font-bold border border-slate-300 hover:border-red-200 shadow-sm"
+              >
+                <RotateCcw size={14} />
+                <span>リセット</span>
+              </button>
+            ) : (
+              <div className="flex items-center gap-1 bg-white border border-red-200 shadow-md rounded-lg p-1 animate-in fade-in slide-in-from-right-2 duration-200">
+                <button
+                  onClick={handleReset}
+                  className="px-3 py-1.5 bg-red-600 text-white text-[11px] font-bold rounded hover:bg-red-700 transition-colors flex items-center gap-1"
+                >
+                  <Check size={12} />
+                  確定
+                </button>
+                <button
+                  onClick={() => setShowResetConfirm(false)}
+                  className="px-2 py-1.5 text-slate-500 text-[11px] font-bold hover:bg-slate-100 rounded transition-colors flex items-center gap-1"
+                >
+                  <X size={12} />
+                  中止
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Control Panel */}
+        <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-3 md:p-4 mb-3">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
+            
+            {/* Left Column: Config */}
+            <div className="md:col-span-5 space-y-4">
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <label className="text-[11px] font-bold text-slate-400 flex items-center gap-1 uppercase tracking-tight">
+                    <UserCircle size={14} /> 学年
+                  </label>
+                  <select 
+                    value={grade} 
+                    onChange={(e) => setGrade(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2 py-2 text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all cursor-pointer"
+                  >
+                    {grades.map(g => <option key={g} value={g}>{g}</option>)}
+                  </select>
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-[11px] font-bold text-slate-400 flex items-center gap-1 uppercase tracking-tight">
+                    <FileText size={14} /> 文章量
+                  </label>
+                  <select 
+                    value={length} 
+                    onChange={(e) => setLength(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2 py-2 text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all cursor-pointer"
+                  >
+                    {lengths.map(l => <option key={l} value={l}>{l}</option>)}
+                  </select>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-[11px] font-bold text-slate-400 flex items-center gap-1 uppercase tracking-tight">
+                  <Settings2 size={14} /> 大項目
+                </label>
+                <select 
+                  value={mainItem} 
+                  onChange={(e) => setMainItem(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2 py-2 text-sm font-bold text-slate-800 outline-none focus:border-indigo-500 transition-all cursor-pointer"
+                >
+                  {mainItems.map(i => <option key={i} value={i}>{i}</option>)}
+                </select>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-[11px] font-bold text-slate-400 flex items-center gap-1 uppercase tracking-tight">
+                  <ChevronRight size={14} /> 中項目
+                </label>
+                <select 
+                  value={subItem} 
+                  onChange={(e) => setSubItem(e.target.value)}
+                  className="w-full bg-indigo-50 border border-indigo-100 rounded-lg px-2 py-2 text-sm font-bold text-slate-800 outline-none focus:border-indigo-500 transition-all cursor-pointer"
+                >
+                  {categoryMap[mainItem].map(i => <option key={i} value={i}>{i}</option>)}
+                </select>
+              </div>
+            </div>
+
+            {/* Right Column: Memo */}
+            <div className="md:col-span-7 flex flex-col space-y-1.5">
+              <label className="text-[11px] font-bold text-slate-400 flex items-center gap-1 uppercase tracking-tight">
+                <MessageSquareQuote size={14} /> エピソード・メモ
+              </label>
+              <textarea
+                value={memo}
+                onChange={(e) => setMemo(e.target.value)}
+                placeholder={placeholderMap[subItem] || placeholderMap[mainItem]}
+                className="flex-1 w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-3 text-sm text-slate-800 outline-none focus:bg-white focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all min-h-[120px] md:min-h-0 resize-none shadow-inner-sm"
+              />
+            </div>
+          </div>
+
+          <button
+            onClick={generateFindings}
+            disabled={isLoading}
+            className="w-full mt-4 bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3.5 rounded-xl flex items-center justify-center gap-2 shadow-md shadow-indigo-100 transition-all disabled:opacity-50 active:scale-[0.99]"
+          >
+            {isLoading ? <Loader2 size={20} className="animate-spin" /> : <Sparkles size={20} />}
+            <span className="text-base">
+              {isLoading ? 'AI作成中...' : results.length > 0 ? '他のバリエーションを生成' : '所見を生成する'}
+            </span>
+          </button>
+        </div>
+
+        {/* Results Area */}
+        <div className="space-y-3">
+          {error && (
+            <div className="bg-red-50 text-red-600 p-3 rounded-lg text-[11px] font-bold border border-red-100 flex items-center gap-2">
+              <Info size={14} /> {error}
+            </div>
+          )}
+
+          {results.length > 0 ? (
+            <div className="space-y-3">
+              {results.map((text, idx) => (
+                <div 
+                  key={idx} 
+                  className="bg-white border border-slate-200 rounded-xl p-3 shadow-sm hover:border-indigo-200 transition-all group"
+                >
+                  <div className="flex gap-3">
+                    <div className="bg-slate-100 w-6 h-6 rounded flex-shrink-0 flex items-center justify-center text-[10px] font-black text-slate-400 group-hover:bg-indigo-600 group-hover:text-white transition-colors mt-0.5">
+                      {idx + 1}
+                    </div>
+                    <div className="flex-1">
+                      <p className="text-[14px] text-slate-700 leading-relaxed pr-1 mb-2">
+                        {text}
+                      </p>
+                      <div className="flex justify-between items-center pt-2 border-t border-slate-50">
+                        <div className={`text-[11px] font-bold flex items-center gap-1 px-2 py-0.5 rounded transition-all duration-300 ${getCharCountColor(text.length)}`}>
+                          <Hash size={12} className="opacity-50" /> {text.length} 文字
+                        </div>
+                        <button
+                          onClick={() => copyToClipboard(text, idx)}
+                          className={`px-3 py-1.5 rounded-lg flex items-center gap-1 text-[10px] font-bold transition-all ${copiedId === idx ? 'bg-green-500 text-white shadow-md shadow-green-100' : 'bg-slate-100 text-slate-600 hover:bg-slate-900 hover:text-white'}`}
+                        >
+                          {copiedId === idx ? <Check size={12} /> : <Copy size={12} />}
+                          {copiedId === idx ? 'コピー完了' : 'コピー'}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : !isLoading && (
+            <div className="py-12 md:py-20 text-center border-2 border-dashed border-slate-200 rounded-2xl bg-white/40 px-4">
+              <div className="text-slate-300 mb-6 flex justify-center">
+                <BookOpen size={48} className="opacity-60" />
+              </div>
+              <p className="text-slate-500 font-black text-[18px] md:text-[20px] tracking-widest mb-4">
+                情報の入力をお待ちしています
+              </p>
+              <div className="bg-indigo-50 inline-block px-6 py-2 rounded-full border border-indigo-100 shadow-sm">
+                <p className="text-indigo-600 text-[14px] md:text-[15px] font-bold">
+                  AIが最適な文章を3パターン提案します
+                </p>
+              </div>
+            </div>
+          )}
+
+          {isLoading && (
+            <div className="space-y-2">
+              {[1, 2, 3].map(i => (
+                <div key={i} className="bg-white p-4 rounded-xl border border-slate-100 animate-pulse flex flex-col gap-2">
+                  <div className="h-2.5 bg-slate-100 rounded w-5/6"></div>
+                  <div className="h-2.5 bg-slate-50 rounded w-1/2"></div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <footer className="mt-8 mb-4 text-center">
+          <p className="text-[9px] text-slate-400 font-bold tracking-[0.2em] uppercase">
+            © 2026 総合所見つくる君 Project | Developed by AI-Teacher Assistant
+          </p>
+        </footer>
+      </div>
+    </div>
+  );
+};
+
+export default App;
